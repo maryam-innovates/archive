@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PFP Gallery | WebNest</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap');
+        :root { --bg: #0d0d0d; --card: #1a1a1a; --text: #888; --accent: #fff; }
+        body { font-family: 'Plus Jakarta Sans', sans-serif; background-color: var(--bg); color: var(--text); transition: all 0.5s ease; scroll-behavior: smooth; }
+        body.theme-kawaii { --bg: #fff5f8; --card: #ffffff; --text: #d4a5b2; --accent: #ff8fab; }
+        .pfp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 1.5rem; width: 100%; }
+        .lightbox { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.92); z-index: 100; align-items: center; justify-content: center; backdrop-filter: blur(15px); }
+        .filter-btn { background: var(--card); padding: 8px 16px; border-radius: 20px; font-size: 13px; transition: 0.3s; border: 1px solid rgba(255,255,255,0.05); cursor: pointer; }
+        .filter-btn.active { background: var(--accent); color: #000; font-weight: 700; border-color: transparent; }
+        #scrollTopBtn { position: fixed; bottom: 30px; right: 20px; width: 50px; height: 50px; background: #fff; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #000; font-weight: bold; z-index: 50; opacity: 0; visibility: hidden; transition: 0.3s; box-shadow: 0 10px 20px rgba(0,0,0,0.4); }
+        #scrollTopBtn.visible { opacity: 1; visibility: visible; }
+        #success-toast { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); background: #fff; color: #000; padding: 12px 24px; border-radius: 50px; font-weight: 800; font-size: 14px; z-index: 200; display: none; box-shadow: 0 10px 40px rgba(0,0,0,0.5); }
+    </style>
+</head>
+<body class="p-6 md:p-12">
+
+    <button id="scrollTopBtn" onclick="window.scrollTo(0,0)">↑</button>
+    <div id="success-toast">SUCCESSFULLY DOWNLOADED! ✨</div>
+
+    <div class="max-w-[1000px] mx-auto flex flex-col items-center">
+        <header class="text-center mb-12">
+            <h1 class="text-4xl font-extrabold text-white tracking-tighter mb-4 uppercase" id="site-title">Identity Archive</h1>
+            <p class="max-w-xl text-sm leading-relaxed mb-6" id="site-desc">Your free classified Pinterest gallery. Use filters and download your style.</p>
+            <p class="text-[10px] tracking-widest text-zinc-600 font-bold mb-8 uppercase">By WebNest</p>
+            
+            <div class="flex flex-wrap justify-center gap-3">
+                <button class="filter-btn active" onclick="filterImages('all', this)">ALL</button>
+                <button class="filter-btn" onclick="filterImages('kawaii', this); changeTheme('kawaii', 'Kawaii Vault', 'Soft and sweet aesthetics.')">KAWAII</button>
+                <button class="filter-btn" onclick="filterImages('bold', this)">BOLD</button>
+                <button class="filter-btn" onclick="filterImages('anime', this)">ANIME</button>
+                <button class="filter-btn" onclick="filterImages('cats', this)">CATS</button>
+            </div>
+        </header>
+
+        <main class="pfp-grid" id="pfp-container"></main>
+    </div>
+
+    <div id="lightbox" class="lightbox">
+        <button onclick="closeLightbox()" class="absolute top-8 right-8 text-white text-4xl">×</button>
+        <div class="flex flex-col items-center max-w-[90%] w-[400px]">
+            <img id="lightbox-img" src="" class="w-full rounded-[40px] shadow-2xl transition-all duration-300">
+            <div class="w-full mt-6 bg-[#111] p-6 rounded-[30px] border border-white/5 flex flex-col gap-5">
+                <div class="flex justify-between items-center text-[10px] tracking-widest text-zinc-400 font-bold uppercase">
+                    <span>Hue Shift</span>
+                    <input type="range" min="0" max="360" value="0" oninput="applyHue(this.value)" class="w-2/3 accent-white">
+                </div>
+                <button onclick="handleDownload()" class="w-full bg-white text-black py-4 rounded-2xl font-bold text-xs tracking-widest">DOWNLOAD PFP</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // SMART SCROLL
+        window.onscroll = function() {
+            const btn = document.getElementById('scrollTopBtn');
+            btn.classList.toggle('visible', window.scrollY > 300);
+        };
+
+        // THEMES
+        function changeTheme(theme, title, desc) {
+            document.body.className = 'p-6 md:p-12 theme-' + theme;
+            document.getElementById('site-title').innerText = title;
+            document.getElementById('site-desc').innerText = desc;
+        }
+
+        // IMAGE DATA
+      const pfpData = [
+    { id: 1, cat: 'kawaii', url: 'https://i.pinimg.com/736x/86/10/cc/8610cc3df5896be8ed58d6485291d4d1.jpg' },
+    { id: 2, cat: 'kawaii', url: 'https://i.pinimg.com/736x/a4/66/32/a46632bb5231a7e9906036b30d4efe6c.jpg' },
+    { id: 3, cat: 'kawaii', url: 'https://i.pinimg.com/736x/ef/0e/ef/ef0eefb86b7a8af5f5ce1c50ca592960.jpg' },
+    { id: 4, cat: 'kawaii', url: 'https://i.pinimg.com/1200x/76/b0/e8/76b0e818f0030dfc8fee676be0af585e.jpg' },
+    { id: 5, cat: 'kawaii', url: 'https://i.pinimg.com/736x/41/8d/37/418d378fc29f7c36f3443f658394d622.jpg' },
+    { id: 6, cat: 'kawaii', url: 'https://i.pinimg.com/736x/ec/1f/cd/ec1fcdc348b7d099053d49ddb43d27fc.jpg' },
+    { id: 7, cat: 'kawaii', url: 'https://i.pinimg.com/736x/d4/21/11/d42111afd3cc26d862f6163aedfa2967.jpg' },
+    { id: 8, cat: 'kawaii', url: 'https://i.pinimg.com/1200x/e2/f7/d4/e2f7d4c13204bac9981ad4f10c84d96e.jpg' },
+    { id: 9, cat: 'kawaii', url: 'https://i.pinimg.com/736x/45/b8/68/45b868a4ce5183da7e5536f998e0da62.jpg' },
+    { id: 10, cat: 'kawaii', url: 'https://i.pinimg.com/736x/41/a2/6f/41a26f23418b14155e7063d16ea60686.jpg' },
+    { id: 11, cat: 'kawaii', url: 'https://i.pinimg.com/736x/8e/5a/1f/8e5a1f383796004e4f4f21cf5b6522e2.jpg' },
+    { id: 12, cat: 'kawaii', url: 'https://i.pinimg.com/736x/99/98/c5/9998c5e253db47804da7c2200937bd56.jpg' },
+    { id: 13, cat: 'kawaii', url: 'https://i.pinimg.com/736x/5e/66/25/5e6625efc29d972ed2f3305bf31d2fe6.jpg' },
+    { id: 15, cat: 'kawaii', url: 'https://i.pinimg.com/1200x/c8/4d/49/c84d4996a10351ec1e6b658e3e7e6495.jpg' },
+    { id: 16, cat: 'kawaii', url: 'https://i.pinimg.com/736x/03/be/fb/03befbb4773e756fc940653e62692655.jpg' },
+    { id: 17, cat: 'kawaii', url: 'https://i.pinimg.com/1200x/3d/84/f0/3d84f0ed5945405b2db22c0491d2b8e0.jpg' },
+    { id: 18, cat: 'kawaii', url: 'https://i.pinimg.com/1200x/68/8d/05/688d0582a379d8e92eff32fafff95cef.jpg' },
+    { id: 19, cat: 'kawaii', url: 'https://i.pinimg.com/736x/49/7f/38/497f38306e4f064decde929eeca09c0e.jpg' },
+    { id: 20, cat: 'kawaii', url: 'https://i.pinimg.com/1200x/7b/d1/7e/7bd17e2b30068290676280e02a54d998.jpg' },
+    { id: 21, cat: 'kawaii', url: 'https://i.pinimg.com/736x/0e/7a/3e/0e7a3e8ff0d4860077c2cedca8495f1c.jpg' },
+    { id: 22, cat: 'kawaii', url: 'https://i.pinimg.com/736x/71/e6/35/71e6351bfd0311026b4ac81d99d6e369.jpg' },
+    { id: 23, cat: 'kawaii', url: 'https://i.pinimg.com/736x/e9/a3/20/e9a320833638dc09e0d625bd3a18cd70.jpg' },
+    { id: 24, cat: 'kawaii', url: 'https://i.pinimg.com/736x/38/a7/22/38a7226e5fe2db1673852a21d4d0451c.jpg' },
+    { id: 25, cat: 'kawaii', url: 'https://i.pinimg.com/736x/9c/14/41/9c1441a3c2fc0b3ffd2bab4cf15eb8ab.jpg' },
+    { id: 26, cat: 'kawaii', url: 'https://i.pinimg.com/736x/78/15/c6/7815c6da85e88cc43286eb5f7eaded2f.jpg' },
+    { id: 27, cat: 'kawaii', url: 'https://i.pinimg.com/1200x/da/e7/94/dae794507ab99957a6947e2e847f868c.jpg' },
+    { id: 28, cat: 'kawaii', url: 'https://i.pinimg.com/736x/8d/e2/08/8de20881f0fdce721356039610d0f428.jpg' },
+    { id: 29, cat: 'kawaii', url: 'https://i.pinimg.com/736x/87/c0/35/87c035a283564ef32946e556fbe1b717.jpg' },
+    { id: 30, cat: 'kawaii', url: 'https://i.pinimg.com/736x/0b/85/63/0b85636ef724c8b8e44f2ed4d125caca.jpg' },
+    { id: 32, cat: 'kawaii', url: 'https://i.pinimg.com/1200x/9a/da/71/9ada717aae607e1e56738cc7346c444a.jpg' },
+    { id: 33, cat: 'kawaii', url: 'https://i.pinimg.com/1200x/a5/70/92/a57092b3cbb0806938ac79f5277c1de9.jpg' },
+    { id: 34, cat: 'kawaii', url: 'https://i.pinimg.com/1200x/34/ea/92/34ea9298be292e65358812714b8e51ea.jpg' },
+    { id: 35, cat: 'kawaii', url: 'https://i.pinimg.com/736x/95/1a/65/951a657381d88e5313267c6b4f57155c.jpg' },
+    { id: 36, cat: 'kawaii', url: 'https://i.pinimg.com/736x/1c/d4/35/1cd4350128a3c1b6d0786556519f0092.jpg' },
+    { id: 37, cat: 'kawaii', url: 'https://i.pinimg.com/736x/d2/d6/4c/d2d64cdc34e01e142730f8b3f115ab4b.jpg' },
+    { id: 38, cat: 'kawaii', url: 'https://i.pinimg.com/736x/e8/fa/18/e8fa185ed3472aaab47f26eb93a47aaf.jpg' },
+    { id: 39, cat: 'kawaii', url: 'https://i.pinimg.com/736x/5e/30/f0/5e30f06cd4cc94f5d28be5dd78aa0a1e.jpg' },
+    { id: 40, cat: 'kawaii', url: 'https://i.pinimg.com/736x/e0/f2/e6/e0f2e68b30c44941caa2e53d5e0bfe53.jpg' },
+    // BOLD GIRL CATEGORY
+    { id: 41, cat: 'bold', url: 'https://i.pinimg.com/736x/8f/03/7b/8f037be154a081ba29e29bb5c63ed245.jpg' },
+    { id: 42, cat: 'bold', url: 'https://i.pinimg.com/736x/4b/9d/ef/4b9deffb24ece330c3e6e6d0fc666d26.jpg' },
+    { id: 43, cat: 'bold', url: 'https://i.pinimg.com/736x/42/5a/d0/425ad0c0e152a58a9e3180f7b1298a32.jpg' },
+    { id: 44, cat: 'bold', url: 'https://i.pinimg.com/736x/cd/15/b2/cd15b2a7b64eaeea947043c7adaeff73.jpg' },
+    { id: 45, cat: 'bold', url: 'https://i.pinimg.com/736x/bc/ca/31/bcca31e78db917a1de56401aced0af0b.jpg' },
+    { id: 46, cat: 'bold', url: 'https://i.pinimg.com/1200x/99/90/d4/9990d476a26af4c3175552c2879af74c.jpg' },
+    { id: 47, cat: 'bold', url: 'https://i.pinimg.com/736x/f3/0d/30/f30d306fd10d9759c295a3d2981fcb7b.jpg' },
+    { id: 48, cat: 'bold', url: 'https://i.pinimg.com/736x/41/da/5c/41da5cf4dfc1f4c923f8ca0534fdd680.jpg' },
+    { id: 49, cat: 'bold', url: 'https://i.pinimg.com/736x/0c/dc/f4/0cdcf49faca314dfd5a28c016edece30.jpg' },
+    { id: 50, cat: 'bold', url: 'https://i.pinimg.com/1200x/84/0b/53/840b53d60e27ccd774a111b6f4e9c8b2.jpg' },
+    { id: 51, cat: 'bold', url: 'https://i.pinimg.com/736x/2d/26/65/2d266596c031e785509731b8cba2c0ef.jpg' },
+    { id: 52, cat: 'bold', url: 'https://i.pinimg.com/736x/f4/07/64/f40764d11751bc720332dd5b87aa74d7.jpg' },
+    { id: 53, cat: 'bold', url: 'https://i.pinimg.com/736x/dc/fc/eb/dcfceb164f93ac18ed58c68f40c7df05.jpg' },
+    { id: 54, cat: 'bold', url: 'https://i.pinimg.com/736x/2d/6e/ea/2d6eeaed172c583de6e7e19c218bb8af.jpg' },
+    { id: 55, cat: 'bold', url: 'https://i.pinimg.com/736x/14/61/8d/14618dced2f4b5935d7b61b314c486bf.jpg' },
+    { id: 56, cat: 'bold', url: 'https://i.pinimg.com/736x/d1/0c/d6/d10cd64fb14bcf17dfe7ace58f8cf79c.jpg' },
+    { id: 57, cat: 'bold', url: 'https://i.pinimg.com/736x/69/9a/f1/699af13230d65b8cb3894384f62f9c78.jpg' },
+    { id: 58, cat: 'bold', url: 'https://i.pinimg.com/736x/12/28/8a/12288a7195bd85d2e1d58c4e7dffe8d1.jpg' },
+    { id: 59, cat: 'bold', url: 'https://i.pinimg.com/736x/04/ef/b9/04efb9460c25fedb75624b85a7756a7b.jpg' },
+    { id: 60, cat: 'bold', url: 'https://i.pinimg.com/736x/8a/85/fa/8a85faee6f5a1c8db429558ff78d8cde.jpg' },
+    { id: 61, cat: 'bold', url: 'https://i.pinimg.com/736x/03/f5/35/03f53576ef4487ab6a7cb7f1dc1d13b4.jpg' },
+    { id: 62, cat: 'bold', url: 'https://i.pinimg.com/736x/8e/cd/34/8ecd34342c1dea5d3639b8a8eb600393.jpg' },
+    { id: 63, cat: 'bold', url: 'https://i.pinimg.com/736x/a2/c4/40/a2c4401c351bb74301dd5dd4c05ceb19.jpg' },
+    { id: 64, cat: 'bold', url: 'https://i.pinimg.com/1200x/82/76/cd/8276cd3e2870fc29722949ed40c2781c.jpg' },
+    { id: 65, cat: 'bold', url: 'https://i.pinimg.com/736x/6a/eb/ce/6aebcee462734ec1ea90082509690d25.jpg' },
+    { id: 66, cat: 'bold', url: 'https://i.pinimg.com/736x/52/c3/a8/52c3a86b81632e0a5fb8fc1619eb4af8.jpg' },
+    { id: 67, cat: 'bold', url: 'https://i.pinimg.com/736x/05/83/fe/0583fed32276a6b05339cd3e6c24148c.jpg' },
+    { id: 68, cat: 'bold', url: 'https://i.pinimg.com/736x/22/68/b5/2268b56613915f2bcb29b40d7fcec392.jpg' },
+    { id: 69, cat: 'bold', url: 'https://i.pinimg.com/736x/f5/99/d8/f599d8751f23c2830d43d33662a62a51.jpg' },
+    { id: 70, cat: 'bold', url: 'https://i.pinimg.com/1200x/28/89/e7/2889e72d8e1e6f8c17d99a558e32d686.jpg' },
+    { id: 71, cat: 'bold', url: 'https://i.pinimg.com/736x/ac/c6/88/acc688a2fd867d6fa81e82416dd885e5.jpg' },
+    { id: 72, cat: 'bold', url: 'https://i.pinimg.com/736x/6f/10/29/6f1029ba9829c9906735e71c605f66d4.jpg' },
+    { id: 73, cat: 'bold', url: 'https://i.pinimg.com/736x/c4/a8/00/c4a8001db8c3d159db51c4ad7d9934a9.jpg' },
+    { id: 74, cat: 'bold', url: 'https://i.pinimg.com/736x/bd/18/2e/bd182eec200555edfcdc7d2ed1014f26.jpg' },
+    { id: 75, cat: 'bold', url: 'https://i.pinimg.com/736x/d4/a6/33/d4a633fa9fbffee96805292f20dc6f23.jpg' },
+    { id: 76, cat: 'bold', url: 'https://i.pinimg.com/736x/ef/72/7b/ef727b94e850bb8394b81d735aabb5eb.jpg' },
+    { id: 77, cat: 'bold', url: 'https://i.pinimg.com/736x/ca/42/db/ca42db126ed0ceaa34ba6e89837174bb.jpg' },
+    { id: 78, cat: 'bold', url: 'https://i.pinimg.com/736x/82/7a/03/827a03dbbb80ccc7963a193712e99380.jpg' },
+    { id: 79, cat: 'bold', url: 'https://i.pinimg.com/736x/51/03/11/5103115c7f487e6fbabeb813f45ca1a7.jpg' },
+        // CATS CATEGORY
+    { id: 80, cat: 'cats', url: 'https://i.pinimg.com/736x/f0/e6/16/f0e616c268d3a83d4b42487ad16a9bd7.jpg' },
+    { id: 81, cat: 'cats', url: 'https://i.pinimg.com/736x/8f/f8/d6/8ff8d61f0c4033ffb18ef6030d79ce2f.jpg' },
+    { id: 82, cat: 'cats', url: 'https://i.pinimg.com/736x/2f/f9/5d/2ff95d626bdc904b5fecc3bb0ea0465d.jpg' },
+    { id: 83, cat: 'cats', url: 'https://i.pinimg.com/736x/50/96/4d/50964dd2dde0828247aaf26f697f93aa.jpg' },
+    { id: 84, cat: 'cats', url: 'https://i.pinimg.com/736x/ea/02/ff/ea02ff41d9989e5c22b5e3bc40a6c098.jpg' },
+    { id: 85, cat: 'cats', url: 'https://i.pinimg.com/736x/dd/75/9b/dd759b033209e991272b486fad93dfb7.jpg' },
+    { id: 86, cat: 'cats', url: 'https://i.pinimg.com/736x/09/a4/2a/09a42a4d83f931a8a2e8d941295df2c0.jpg' },
+    { id: 87, cat: 'cats', url: 'https://i.pinimg.com/736x/6b/d7/9e/6bd79ee10d67d21b70f746c2a86b4558.jpg' },
+    { id: 88, cat: 'cats', url: 'https://i.pinimg.com/736x/85/62/74/8562746e3e4d2142c584dc3e65dad8a5.jpg' },
+    { id: 89, cat: 'cats', url: 'https://i.pinimg.com/736x/d9/86/7a/d9867ab81d1f696c58880b3eb26be14d.jpg' },
+    { id: 90, cat: 'cats', url: 'https://i.pinimg.com/736x/8a/9e/db/8a9edbf6880df4ffbd56853f838e4174.jpg' },
+    { id: 91, cat: 'cats', url: 'https://i.pinimg.com/736x/8b/10/0a/8b100a3907d0f26be6b2938cff8c4d8c.jpg' },
+    { id: 92, cat: 'cats', url: 'https://i.pinimg.com/736x/af/59/f2/af59f21c009c2ce4a2ed08926cbd7154.jpg' },
+    { id: 93, cat: 'cats', url: 'https://i.pinimg.com/736x/71/cc/34/71cc3432dc402ddb8b137b4b7777e648.jpg' },
+    { id: 94, cat: 'cats', url: 'https://i.pinimg.com/736x/e3/6e/83/e36e83e312d6efa6fab4a319c33c3df3.jpg' },
+    { id: 95, cat: 'cats', url: 'https://i.pinimg.com/736x/04/fc/c2/04fcc20b5032fbc23a7dda80336d430a.jpg' },
+    { id: 96, cat: 'cats', url: 'https://i.pinimg.com/736x/4b/1d/3f/4b1d3f80c07f18a9c252e2977636a5de.jpg' },
+    { id: 97, cat: 'cats', url: 'https://i.pinimg.com/736x/77/fa/cc/77facc4484241327c75bcdb2a2f5c5ef.jpg' },
+    { id: 98, cat: 'cats', url: 'https://i.pinimg.com/1200x/87/93/b3/8793b3b29a7d7674cbce5a47876dee09.jpg' },
+    { id: 99, cat: 'cats', url: 'https://i.pinimg.com/736x/05/78/d3/0578d34fe1bedbd38dbd471a8946eaa7.jpg' },
+    { id: 100, cat: 'cats', url: 'https://i.pinimg.com/736x/5f/20/99/5f2099d1a45d618bc36947a8718f02ed.jpg' },
+    { id: 101, cat: 'cats', url: 'https://i.pinimg.com/736x/8c/4a/51/8c4a51e005629a084505649079b0a949.jpg' },
+    { id: 102, cat: 'cats', url: 'https://i.pinimg.com/736x/d7/8a/09/d78a093671b376ab9922e852d01ce17a.jpg' },
+    { id: 103, cat: 'cats', url: 'https://i.pinimg.com/736x/01/a1/aa/01a1aadea81fcf23bed4753bd3c55735.jpg' },
+    { id: 104, cat: 'cats', url: 'https://i.pinimg.com/1200x/55/c2/67/55c267203b80bce71e78984398f0e0be.jpg' },
+    { id: 105, cat: 'cats', url: 'https://i.pinimg.com/736x/5b/02/47/5b0247d140ff9659066d61fa63edc79a.jpg' },
+    { id: 106, cat: 'cats', url: 'https://i.pinimg.com/736x/66/81/07/6681071ecbf6677a3b646a92df7b73c6.jpg' },
+    { id: 107, cat: 'cats', url: 'https://i.pinimg.com/736x/5c/f4/0d/5cf40d34ddd6f945bf1fca2f98caa5d0.jpg' },
+    { id: 108, cat: 'cats', url: 'https://i.pinimg.com/1200x/20/c5/ac/20c5ac8b0f37166c225e6aba71f7b81b.jpg' },
+    { id: 109, cat: 'cats', url: 'https://i.pinimg.com/736x/7b/e0/f1/7be0f1fbe71a8d591e342eb80677f4e9.jpg' },
+    { id: 110, cat: 'cats', url: 'https://i.pinimg.com/736x/12/81/38/128138294d8b06c620796554f8ca0283.jpg' },
+    { id: 111, cat: 'cats', url: 'https://i.pinimg.com/736x/9d/49/86/9d49868f2f2316d131c47d21a0aabce3.jpg' },
+    { id: 112, cat: 'cats', url: 'https://i.pinimg.com/736x/25/06/c9/2506c909c706c6fcbaaf686aafc5032e.jpg' },
+    { id: 113, cat: 'cats', url: 'https://i.pinimg.com/1200x/c1/0e/51/c10e51e2ec18956c8861ad47f2b41aba.jpg' },
+    { id: 114, cat: 'cats', url: 'https://i.pinimg.com/736x/dd/a1/5d/dda15dc41be4d3ade36d1dfb50e9333a.jpg' },
+    { id: 115, cat: 'cats', url: 'https://i.pinimg.com/736x/58/3a/42/583a426c84dbff9431691a54ffe38355.jpg' },
+    { id: 116, cat: 'cats', url: 'https://i.pinimg.com/736x/3b/a7/9c/3ba79c66a9329f698800ed23a48e9564.jpg' },
+    { id: 117, cat: 'cats', url: 'https://i.pinimg.com/736x/42/03/37/42033722deefe4f5e249107f56e26cbe.jpg' },
+    { id: 118, cat: 'cats', url: 'https://i.pinimg.com/736x/2c/01/f5/2c01f515a5a3f021e376599023403341.jpg' }
+        ];
+
+
+        function renderGallery(filter = 'all') {
+            const container = document.getElementById('pfp-container');
+            container.innerHTML = '';
+            pfpData.forEach(item => {
+                if (filter === 'all' || item.cat === filter) {
+                    container.innerHTML += `
+                        <div class="aspect-square rounded-3xl overflow-hidden cursor-pointer bg-zinc-900 border border-white/5 hover:border-white/20 transition"
+                             onclick="openLightbox('${item.url}')">
+                            <img src="${item.url}" class="w-full h-full object-cover" loading="lazy">
+                        </div>`;
+                }
+            });
+        }
+
+        function filterImages(cat, btn) {
+            document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            renderGallery(cat);
+        }
+
+        // LIGHTBOX
+        function openLightbox(src) {
+            const lbImg = document.getElementById('lightbox-img');
+            lbImg.src = src;
+            lbImg.style.filter = 'hue-rotate(0deg)';
+            document.getElementById('lightbox').style.display = 'flex';
+        }
+        function closeLightbox() { document.getElementById('lightbox').style.display = 'none'; }
+        function applyHue(val) { document.getElementById('lightbox-img').style.filter = `hue-rotate(${val}deg)`; }
+
+        function handleDownload() {
+            const toast = document.getElementById('success-toast');
+            toast.style.display = 'block';
+            setTimeout(() => { toast.style.display = 'none'; closeLightbox(); }, 2000);
+        }
+
+        renderGallery();
+    </script>
+</body>
+</html>
